@@ -7,7 +7,8 @@ object LoanComparisonCalculator {
 
     fun computeLoanSummary(input: LoanInputState): LoanSummary {
         val totalMonths = if (input.isYearMode) input.tenureValue * 12 else input.tenureValue
-        if (input.amount <= 0.0 || input.rate < 0.0 || totalMonths <= 0) {
+        if (input.amount <= 0.0 || input.rate < 0.0 || totalMonths <= 0 ||
+            !input.amount.isFinite() || !input.rate.isFinite() || !input.processingFeePercent.isFinite()) {
             return LoanSummary(
                 amount = input.amount.coerceAtLeast(0.0),
                 rate = input.rate.coerceAtLeast(0.0),

@@ -60,18 +60,25 @@ fun OdometerText(
                 AnimatedContent(
                     targetState = char,
                     transitionSpec = {
-                        val isIncreasing = targetState > initialState
-                        val slideIn = slideInVertically(
-                            animationSpec = tween(durationMillis = 280),
-                            initialOffsetY = { if (isIncreasing) it else -it }
-                        ) + fadeIn(animationSpec = tween(durationMillis = 200))
+                        if (targetState.isDigit() && initialState.isDigit()) {
+                            val isIncreasing = targetState > initialState
+                            val slideIn = slideInVertically(
+                                animationSpec = tween(durationMillis = 280),
+                                initialOffsetY = { if (isIncreasing) it else -it }
+                            ) + fadeIn(animationSpec = tween(durationMillis = 200))
 
-                        val slideOut = slideOutVertically(
-                            animationSpec = tween(durationMillis = 280),
-                            targetOffsetY = { if (isIncreasing) -it else it }
-                        ) + fadeOut(animationSpec = tween(durationMillis = 180))
+                            val slideOut = slideOutVertically(
+                                animationSpec = tween(durationMillis = 280),
+                                targetOffsetY = { if (isIncreasing) -it else it }
+                            ) + fadeOut(animationSpec = tween(durationMillis = 180))
 
-                        slideIn togetherWith slideOut
+                            slideIn togetherWith slideOut
+                        } else {
+                            // Non-digit glyphs (signs +, -, currency symbols, commas, decimals)
+                            // crossfade cleanly rather than rolling vertically, eliminating intermediate sign clashes
+                            fadeIn(animationSpec = tween(durationMillis = 150)) togetherWith
+                                fadeOut(animationSpec = tween(durationMillis = 150))
+                        }
                     },
                     label = "OdometerChar_$index"
                 ) { targetChar ->

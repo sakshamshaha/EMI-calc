@@ -268,6 +268,8 @@ fun ReportProblemScreen(
                                 )
                                 if (result == SnackbarResult.ActionPerformed) {
                                     reportsState.restoreReport(report)
+                                } else {
+                                    reportsState.finalizeReportDeletion(report)
                                 }
                             }
                         }

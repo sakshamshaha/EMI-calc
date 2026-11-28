@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.example.emicalculatorapp.ui.components.AmbientBackground
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,13 +74,21 @@ fun ScheduleScreen(
 
     var expandedYears by remember { mutableStateOf(setOf(1)) }
     var isGeneratingPdf by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
 
-    LazyColumn(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(CanvasColor)
-            .padding(horizontal = 20.dp)
     ) {
+        AmbientBackground(scrollOffsetProvider = { listState.firstVisibleItemIndex * 420f + listState.firstVisibleItemScrollOffset })
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp)
+        ) {
         // 1. Header with PDF Action Button
         item(key = "schedule_header") {
             Spacer(modifier = Modifier.height(16.dp))
@@ -288,4 +298,5 @@ fun ScheduleScreen(
             )
         }
     }
+}
 }

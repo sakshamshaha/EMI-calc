@@ -20,7 +20,8 @@ object PrepaymentCalculator {
         params: PrepaymentParams
     ): PrepaymentSimulationResult {
         val totalMonths = (if (isYears) tenure * 12 else tenure).coerceAtLeast(1)
-        if (principal <= 0.0 || annualRate < 0.0) {
+        if (principal <= 0.0 || annualRate < 0.0 || !principal.isFinite() || !annualRate.isFinite() ||
+            !params.extraMonthly.isFinite() || !params.lumpSumAmount.isFinite() || !params.stepUpPercent.isFinite()) {
             return PrepaymentSimulationResult(
                 originalMonths = totalMonths,
                 newMonths = totalMonths,

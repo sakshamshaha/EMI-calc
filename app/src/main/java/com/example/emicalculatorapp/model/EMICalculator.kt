@@ -19,16 +19,20 @@ object EMICalculator {
         isYears: Boolean
     ): EMICalculationResult {
         val n = if (isYears) tenure * 12 else tenure
-        if (n <= 0 || principal <= 0.0) {
+        if (n <= 0 || principal <= 0.0 || !principal.isFinite() || !annualRate.isFinite() || annualRate < 0.0) {
             return EMICalculationResult(0.0, 0.0, 0.0, 0f, 0f, 0.0, emptyList())
         }
 
         val r = (annualRate / 12.0) / 100.0
         val emi: Double = if (r > 0.0) {
             val factor = (1.0 + r).pow(n.toDouble())
-            (principal * r * factor) / (factor - 1.0)
+            if (!factor.isFinite() || factor <= 1.0) 0.0 else (principal * r * factor) / (factor - 1.0)
         } else {
             principal / n.toDouble()
+        }
+
+        if (!emi.isFinite() || emi < 0.0) {
+            return EMICalculationResult(0.0, 0.0, 0.0, 0f, 0f, 0.0, emptyList())
         }
 
         val totalPayment = emi * n

@@ -1,4 +1,4 @@
-package com.example.emicalculatorapp
+ package com.example.emicalculatorapp
 
 import com.example.emicalculatorapp.data.database.ReportEntity
 import com.example.emicalculatorapp.model.faq.FaqItem
@@ -16,6 +16,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 
 class ReportAndFaqTest {
 
@@ -234,5 +236,76 @@ class ReportAndFaqTest {
         assertEquals(reportNew.id, sorted[0].id)
         assertEquals(reportMid.id, sorted[1].id)
         assertEquals(reportOld.id, sorted[2].id)
+    }
+
+    @Test
+    fun testReportDeletionAttachmentLifecycleAndUndo() = kotlinx.coroutines.runBlocking {
+        val testScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default + kotlinx.coroutines.Job())
+        val tempFile = java.io.File.createTempFile("screenshot_test", ".png")
+        assertTrue(tempFile.exists())
+
+        try {
+            val fakeDao = object : com.example.emicalculatorapp.data.database.ReportDao {
+                val list = mutableListOf<ReportEntity>()
+                val flow = kotlinx.coroutines.flow.MutableStateFlow<List<ReportEntity>>(emptyList())
+                override fun getAllReports() = flow
+                override suspend fun getReportById(id: Long) = list.find { it.id == id }
+                override suspend fun insertReport(report: ReportEntity): Long {
+                    list.removeAll { it.id == report.id }
+                    list.add(report)
+                    flow.value = list.toList()
+                    return report.id
+                }
+                override suspend fun updateReport(report: ReportEntity): Int = 1
+                override suspend fun deleteReport(report: ReportEntity): Int {
+                    list.removeAll { it.id == report.id }
+                    flow.value = list.toList()
+                    return 1
+                }
+                override suspend fun deleteReportById(id: Long): Int = 1
+                override suspend fun updateStatus(id: Long, status: String): Int = 1
+            }
+            val repo = com.example.emicalculatorapp.data.database.ReportRepository(fakeDao)
+            val dummySender = object : com.example.emicalculatorapp.data.report.ReportSender {
+                override suspend fun sendReport(
+                    context: android.content.Context,
+                    report: ReportEntity,
+                    onOpenedInEmail: () -> Unit,
+                    onNoEmailApp: (String) -> Unit
+                ) {}
+            }
+            val reportsState = com.example.emicalculatorapp.viewmodel.ReportsState(testScope, repo, dummySender)
+
+            val report = ReportEntity(
+                id = 10,
+                category = "Bug",
+                description = "Test bug with attachment",
+                diagnosticsText = "",
+                screenshotPath = tempFile.absolutePath,
+                status = ReportStatus.DRAFT,
+                createdAt = System.currentTimeMillis()
+            )
+            repo.insertReport(report)
+
+            // 1. Staged delete
+            reportsState.performDeleteReport(report)
+            // File must NOT be deleted yet while Undo window is active
+            assertTrue("Attachment file should survive initial deletion while Undo is possible", tempFile.exists())
+
+            // 2. Undo restores the report
+            reportsState.performRestoreReport(report)
+            assertTrue("Attachment file should still exist after undo restore", tempFile.exists())
+            assertEquals(1, repo.getAllReports().first().size)
+
+            // 3. Delete again and finalize deletion (Undo expired)
+            reportsState.performDeleteReport(report)
+            reportsState.performFinalizeReportDeletion(report)
+            assertFalse("Attachment file should be permanently deleted once Undo expires", tempFile.exists())
+        } finally {
+            testScope.cancel()
+            if (tempFile.exists()) {
+                tempFile.delete()
+            }
+        }
     }
 }

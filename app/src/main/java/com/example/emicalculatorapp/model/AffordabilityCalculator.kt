@@ -14,11 +14,12 @@ object AffordabilityCalculator {
         liveLoanAmount: Double,
         liveLoanEmi: Double
     ): AffordabilityResult {
-        val isIncomeZero = income <= 0.0
+        val isInvalid = income <= 0.0 || !income.isFinite() || !existingEmis.isFinite() ||
+            !rate.isFinite() || rate < 0.0 || !liveLoanAmount.isFinite() || !liveLoanEmi.isFinite()
         val n = (tenureYears * 12).coerceAtLeast(1)
         val maxRatio = (maxRatioPercent.coerceIn(20.0, 60.0)) / 100.0
 
-        if (isIncomeZero) {
+        if (isInvalid) {
             return AffordabilityResult(
                 monthlyIncome = 0.0,
                 existingEmis = existingEmis,

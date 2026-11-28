@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -41,19 +42,42 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.Color
+import java.util.concurrent.atomic.AtomicBoolean
+
 enum class ScreenState {
+    LOADING,
     GET_STARTED,
     MAIN_APP
 }
 
 class MainActivity : ComponentActivity() {
 
+    private val isDataStoreReady = AtomicBoolean(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
         val settingsRepository = SettingsRepository(applicationContext)
+
+        // Hold splash screen until first-launch state is resolved from DataStore asynchronously
+        splashScreen.setKeepOnScreenCondition {
+            !isDataStoreReady.get()
+        }
+
+        lifecycleScope.launch {
+            try {
+                withTimeoutOrNull(1500L) {
+                    settingsRepository.isFirstLaunchFlow.first()
+                }
+            } catch (_: Exception) {}
+            isDataStoreReady.set(true)
+        }
 
         setContent {
             val coroutineScope = rememberCoroutineScope()
@@ -70,18 +94,19 @@ class MainActivity : ComponentActivity() {
                 numberFormat = numberFormat,
                 hapticsEnabled = hapticsEnabled
             ) {
-                var currentScreen by remember(isFirstLaunchNullable) {
-                    mutableStateOf(
-                        if (isFirstLaunchNullable == true) ScreenState.GET_STARTED else ScreenState.MAIN_APP
-                    )
+                var manualScreenOverride by remember { mutableStateOf<ScreenState?>(null) }
+                val currentScreen = manualScreenOverride ?: when (isFirstLaunchNullable) {
+                    null -> ScreenState.LOADING
+                    true -> ScreenState.GET_STARTED
+                    false -> ScreenState.MAIN_APP
                 }
 
                 val reduceMotion = LocalReduceMotion.current
                 AnimatedContent(
                     targetState = currentScreen,
                     transitionSpec = {
-                        if (reduceMotion) {
-                            fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
+                        if (reduceMotion || initialState == ScreenState.LOADING) {
+                            fadeIn(animationSpec = tween(150)) togetherWith fadeOut(animationSpec = tween(150))
                         } else if (targetState == ScreenState.MAIN_APP) {
                             // Expanding reveal transition: scales up gracefully from the launch button position
                             (scaleIn(
@@ -113,13 +138,21 @@ class MainActivity : ComponentActivity() {
                     label = "ScreenTransition"
                 ) { screen ->
                     when (screen) {
+                        ScreenState.LOADING -> {
+                            // Neutral state while DataStore is read; never flashes the wrong screen
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color(0xFF0D092E))
+                            )
+                        }
                         ScreenState.GET_STARTED -> {
                             GetStartedScreen(
                                 onNavigateToCalculator = {
                                     coroutineScope.launch {
                                         settingsRepository.setFirstLaunchComplete()
                                     }
-                                    currentScreen = ScreenState.MAIN_APP
+                                    manualScreenOverride = ScreenState.MAIN_APP
                                 }
                             )
                         }
@@ -128,7 +161,7 @@ class MainActivity : ComponentActivity() {
                                 sharedViewModel = sharedViewModel,
                                 settingsRepository = settingsRepository,
                                 onNavigateToGetStarted = {
-                                    currentScreen = ScreenState.GET_STARTED
+                                    manualScreenOverride = ScreenState.GET_STARTED
                                 }
                             )
                         }

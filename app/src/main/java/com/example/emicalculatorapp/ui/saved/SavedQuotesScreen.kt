@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -93,12 +94,14 @@ fun SavedQuotesScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
+    val listState = rememberLazyListState()
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(CanvasColor)
     ) {
-        AmbientBackground()
+        AmbientBackground(scrollOffsetProvider = { listState.firstVisibleItemIndex * 360f + listState.firstVisibleItemScrollOffset })
 
         Column(modifier = Modifier.fillMaxSize()) {
             // Header Section
@@ -157,6 +160,7 @@ fun SavedQuotesScreen(
                 }
                 else -> {
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)

@@ -16,7 +16,7 @@ object AmortizationScheduleCalculator {
         isYears: Boolean
     ): FullAmortizationSchedule {
         val totalMonths = if (isYears) tenure * 12 else tenure
-        if (totalMonths <= 0 || principal <= 0.0) {
+        if (totalMonths <= 0 || principal <= 0.0 || !principal.isFinite() || !annualRate.isFinite() || annualRate < 0.0) {
             return FullAmortizationSchedule(
                 principal = principal,
                 annualRate = annualRate,
@@ -129,6 +129,9 @@ object AmortizationScheduleCalculator {
         monthlyEMI: Double,
         totalMonths: Int
     ): List<AmortizationMilestone> {
+        if (totalMonths <= 0 || principal <= 0.0 || !principal.isFinite() || !monthlyRate.isFinite() || !monthlyEMI.isFinite()) {
+            return emptyList()
+        }
         val totalYears = ((totalMonths + 11) / 12).coerceAtLeast(1)
         val currentCalendarYear = Calendar.getInstance().get(Calendar.YEAR)
 

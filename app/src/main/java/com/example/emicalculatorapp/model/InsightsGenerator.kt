@@ -48,7 +48,7 @@ object InsightsGenerator {
         tenureMonths: Int,
         numberFormat: NumberFormatStyle = NumberFormatStyle.INDIAN
     ): List<LoanInsight> {
-        if (principal <= 0.0 || tenureMonths <= 0) return emptyList()
+        if (principal <= 0.0 || tenureMonths <= 0 || !principal.isFinite() || !annualRate.isFinite() || annualRate < 0.0) return emptyList()
 
         val currentResult = EMICalculator.calculateEMI(
             principal = principal,
@@ -175,6 +175,7 @@ object InsightsGenerator {
         annualRate: Double,
         tenureMonths: Int
     ): List<RateSensitivityPoint> {
+        if (principal <= 0.0 || tenureMonths <= 0 || !principal.isFinite() || !annualRate.isFinite() || annualRate < 0.0) return emptyList()
         val offsets = listOf(-1.0, 0.0, 1.0, 2.0)
         return offsets.mapNotNull { offset ->
             val rate = (round((annualRate + offset) * 100.0) / 100.0)

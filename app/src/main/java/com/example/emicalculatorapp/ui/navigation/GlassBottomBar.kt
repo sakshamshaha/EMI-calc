@@ -61,7 +61,17 @@ fun GlassBottomBar(
 ) {
     val items = NavDestination.items
     val effectiveRoute = if (currentRoute == "prepayment_simulator") NavDestination.Tools.route else currentRoute
-    val selectedIndex = items.indexOfFirst { it?.route == effectiveRoute }.coerceAtLeast(0)
+    val foundIndex = items.indexOfFirst { it.route == effectiveRoute }
+    val selectedIndex = if (foundIndex != -1) {
+        foundIndex
+    } else {
+        // Documented fallback: If an unrecognized sub-route is active,
+        // map tools sub-destinations to Tools tab, otherwise default to Calculate tab (index 0)
+        when (effectiveRoute) {
+            "affordability_calculator", "help_center", "report_problem" -> items.indexOfFirst { it.route == NavDestination.Tools.route }
+            else -> 0
+        }
+    }
     val effectsLevel = LocalEffectsLevel.current
     val reduceMotion = LocalReduceMotion.current
     val hapticsEnabled = LocalHapticsEnabled.current

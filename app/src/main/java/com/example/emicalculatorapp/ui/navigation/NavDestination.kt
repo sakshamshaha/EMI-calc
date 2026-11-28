@@ -58,7 +58,8 @@ sealed class NavDestination(
     )
 
     companion object {
-        val items: List<NavDestination>
-            get() = listOf(Calculate, Schedule, Compare, Tools, Saved)
+        val items: List<NavDestination> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+            listOf(Calculate, Schedule, Compare, Tools, Saved)
+        }
     }
 }

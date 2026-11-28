@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -93,10 +94,29 @@ class ReportsState(
         _validationError.value = null
     }
 
-    fun deleteReport(report: ReportEntity, onDeleted: () -> Unit = {}) {
-        scope.launch {
-            repository.deleteReport(report)
-            report.screenshotPath?.let { path ->
+    private val stagedAttachmentDeletions = java.util.concurrent.ConcurrentHashMap<Long, String>()
+
+    suspend fun performDeleteReport(report: ReportEntity) {
+        repository.deleteReport(report)
+        report.screenshotPath?.let { path ->
+            stagedAttachmentDeletions[report.id] = path
+        }
+    }
+
+    suspend fun performRestoreReport(report: ReportEntity) {
+        stagedAttachmentDeletions.remove(report.id)
+        repository.insertReport(report)
+    }
+
+    suspend fun performFinalizeReportDeletion(report: ReportEntity) {
+        val path = stagedAttachmentDeletions.remove(report.id) ?: report.screenshotPath
+        if (path != null) {
+            val isReferencedElsewhere = try {
+                repository.getAllReports().first().any { it.id != report.id && it.screenshotPath == path }
+            } catch (_: Exception) {
+                false
+            }
+            if (!isReferencedElsewhere) {
                 try {
                     val file = java.io.File(path)
                     if (file.exists()) {
@@ -104,14 +124,20 @@ class ReportsState(
                     }
                 } catch (_: Exception) {}
             }
-            onDeleted()
         }
     }
 
-    fun restoreReport(report: ReportEntity) {
-        scope.launch {
-            repository.insertReport(report)
-        }
+    fun deleteReport(report: ReportEntity, onDeleted: () -> Unit = {}): kotlinx.coroutines.Job = scope.launch {
+        performDeleteReport(report)
+        onDeleted()
+    }
+
+    fun restoreReport(report: ReportEntity): kotlinx.coroutines.Job = scope.launch {
+        performRestoreReport(report)
+    }
+
+    fun finalizeReportDeletion(report: ReportEntity): kotlinx.coroutines.Job = scope.launch {
+        performFinalizeReportDeletion(report)
     }
 
     fun sendReport(
